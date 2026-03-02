@@ -1,0 +1,90 @@
+import myAxios from "../../service/axios.js";
+export default {
+	namespaced : true,
+	state(){
+		return {
+			loadding : false,
+			insert : {
+				loadding : false,
+				errors : [],
+			},
+			update : {
+				loadding : false,
+				errors : [],
+			},
+			err_network 	: false,
+			data : []
+		}
+	},
+	actions : {
+		async getData(context){
+			try{
+				context.state.loadding = true;
+				await myAxios
+				.get("admin/getPackageBook", {
+					headers : {
+						"Authorization" : "Bearer "+localStorage.getItem('accessToken')
+					}
+				})
+				.then((response) => {
+					context.state.data = response?.data?.data;
+					context.state.loadding = false;
+				})
+			}catch(err){
+				context.state.loadding = false;
+				if(err?.code == "ERR_NETWORK"){
+					context.state.err_network = true;
+				}else{
+					context.state.errors = err?.response?.data?.errors;
+				}
+			}
+		},
+		async insert(context, payload){
+			try{
+				context.state.insert.loadding 	= true;
+				await myAxios
+				.post("insertPackageBook", payload.data)
+				.then(() => {
+					context.state.insert.errors 	= [];
+					context.state.insert.loadding 	= false;
+				})
+				return true;
+			}catch(err){
+				context.state.insert.loadding 	= false;
+				if(err?.code == "ERR_NETWORK"){
+					context.state.err_network = true;
+				}else{
+					context.state.insert.errors = err?.response?.data?.data;
+				}
+			}
+		},
+		async remove(context, payload){
+			try{
+				context.state.loadding = true;
+				await myAxios
+				.delete("admin/deletePackageBook", {
+					params : {
+						id : payload.id
+					},
+					headers : {
+						"Authorization" : "Bearer "+localStorage.getItem('accessToken')
+					}
+				})
+				.then(() => {
+					context.state.loadding = false;
+					context.dispatch('getData');
+				})
+			}catch(err){
+				context.state.loadding = false;
+				if(err?.code == "ERR_NETWORK"){
+					context.state.err_network = true;
+				}else{
+					context.state.errors = err?.response?.data?.data;
+				}
+				if(err?.response?.data?.message == "Unauthenticated."){
+					context.commit("autologout",{}, {root: true});
+				}
+			}
+		}
+	}
+}
